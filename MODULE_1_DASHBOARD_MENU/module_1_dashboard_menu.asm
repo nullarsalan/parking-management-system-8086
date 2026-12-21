@@ -1,0 +1,60 @@
+MAIN_MENU:
+    MOV AH, 00H
+    MOV AL, 03H
+    INT 10H
+
+    MOV AH, 09H
+    LEA DX, BORDER_TOP
+    INT 21H
+
+    LEA DX, DASH_TOP
+    INT 21H
+    LEA DX, DASH_OCC
+    INT 21H
+
+    MOV AL, OCCUPIED
+    CALL PRINT_NUM
+
+    MOV AH, 09H
+    LEA DX, DASH_AVAIL
+    INT 21H
+
+    MOV AL, MAX_SLOTS
+    SUB AL, OCCUPIED
+    CALL PRINT_NUM
+
+    MOV AH, 09H
+    LEA DX, DASH_EARN
+    INT 21H
+
+    MOV AX, EARNINGS
+    CALL PRINT_NUM_16
+
+    MOV AH, 09H
+    LEA DX, DASH_BOT
+    INT 21H
+
+    LEA DX, MENU_BOX
+    INT 21H
+
+    MOV AH, 01H
+    INT 21H
+    MOV BL, AL
+
+    CMP BL, '1'
+    JE  DO_ENTRY
+    CMP BL, '2'
+    JE  DO_EXIT
+    CMP BL, '3'
+    JE  DO_STATUS
+    CMP BL, '4'
+    JE  DO_EARNINGS
+    CMP BL, '5'
+    JE  DO_RESET
+    CMP BL, '6'
+    JE  EXIT_PROGRAM
+
+    MOV AH, 09H
+    LEA DX, MSG_INVALID
+    INT 21H
+    JMP WAIT_AND_RETURN

@@ -38,7 +38,7 @@ The program starts with sample data (3 cars, 1 bike, 1 bus, 110 PKR).
     │   ├── parking.asm
     │   └── parking_slots.asm
     ├── demo.mp4
-    ├── instruction.txt
+    ├── INSTRUCTIONS.txt
     ├── .gitignore
     └── README.md
 
@@ -51,3 +51,13 @@ Run it like `parking.asm`, using the file name `parking_slots`.
 
 ## Demo
 See [demo.mp4](demo.mp4). It is rendered from an emulator run of `parking_slots.asm`.
+
+## Modules, graphs and report
+- `MODULE_1_DASHBOARD_MENU/`: Shows the dashboard and main menu and reads the user's choice.
+- `MODULE_2_VEHICLE_ENTRY/`: Parks a car, bike or bus and adds the fee.
+- `MODULE_3_VEHICLE_EXIT/`: Removes a vehicle and checks for an empty lot.
+- `MODULE_4_PARKING_STATUS/`: Shows the count and subtotal for each vehicle type.
+- `MODULE_5_EARNINGS_RESET/`: Shows total earnings and resets all data.
+- `MODULE_6_LIVE_SLOT_VIEW/`: Draws the 10 slots and the parked vehicles on screen.
+- `graphs/`: charts of the sample data
+- `Project_Report.docx` / `Project_Report.pdf`
