@@ -1,0 +1,406 @@
+.MODEL SMALL
+.STACK 100H
+
+.DATA
+    SLOTS    DB 1,1,1,2,3, 5 DUP(0)
+    EARNINGS DW 110
+    SEL      DB 0
+    PREV     DB 0
+    FULL     DB 1
+    NUM      DB 0
+    ROW      DB 0
+    COL      DB 0
+    BATTR    DB 0
+    IATTR    DB 0
+    MSG      DW OFFSET M_READY
+
+    COLORS   DB 0AH, 0CH, 0EH, 0BH
+    PRICES   DW 0, 20, 10, 40
+
+    ART      DB "   EMPTY   ", "           "
+             DB "  ", 220,219,219,219,220, "    ", " ", 223,"O",223,223,223,223,223,"O",223, " "
+             DB "    _o/    ", "   (_)-(_) "
+             DB " ", 9 DUP(219), " ", "  O     O  "
+
+    TITLE1   DB "PARKING MANAGEMENT SYSTEM - LIVE SLOT VIEW", 0
+    L_OCC    DB "OCCUPIED: ", 0
+    L_FREE   DB "   FREE: ", 0
+    L_EARN   DB "   EARNINGS: ", 0
+    L_PKR    DB " PKR    ", 0
+    HELP     DB "01-10/ARROWS=Slot C=Car(20) B=Bike(10) U=Bus(40) R=Remove X=Reset ESC=Exit", 0
+
+    M_READY  DB "Select a slot with the arrow keys.", 0
+    M_PARK   DB "Vehicle parked.", 0
+    M_TAKEN  DB "This slot is already occupied.", 0
+    M_REM    DB "Vehicle removed.", 0
+    M_NONE   DB "This slot is already empty.", 0
+    M_RESET  DB "All records reset.", 0
+
+.CODE
+MAIN PROC
+    MOV AX, @DATA
+    MOV DS, AX
+    MOV AX, 0B800H
+    MOV ES, AX
+    CLD
+    MOV AX, 0003H
+    INT 10H
+    MOV AH, 01H
+    MOV CX, 2607H
+    INT 10H
+
+REDRAW:
+    CALL DRAW_SCREEN
+
+READ_KEY:
+    MOV AH, 00H
+    INT 16H
+
+    CMP AL, '0'
+    JB  NOT_DIGIT
+    CMP AL, '9'
+    JA  NOT_DIGIT
+    SUB AL, '0'
+    MOV BL, AL
+    MOV AL, NUM
+    MOV BH, 10
+    MUL BH
+    ADD AL, BL
+    MOV BL, 100
+    DIV BL
+    MOV NUM, AH
+    CMP AH, 1
+    JB  READ_KEY
+    CMP AH, 10
+    JA  READ_KEY
+    DEC AH
+    MOV SEL, AH
+    JMP REDRAW
+NOT_DIGIT:
+    MOV NUM, 0
+    CMP AL, 27
+    JNE K_LEFT
+    JMP QUIT
+K_LEFT:
+    CMP AH, 4BH
+    JNE K_RIGHT
+    CMP SEL, 0
+    JE  REDRAW
+    DEC SEL
+    JMP REDRAW
+K_RIGHT:
+    CMP AH, 4DH
+    JNE K_UP
+    CMP SEL, 9
+    JE  REDRAW
+    INC SEL
+    JMP REDRAW
+K_UP:
+    CMP AH, 48H
+    JNE K_DOWN
+    CMP SEL, 5
+    JB  REDRAW
+    SUB SEL, 5
+    JMP REDRAW
+K_DOWN:
+    CMP AH, 50H
+    JNE K_LETTER
+    CMP SEL, 5
+    JAE REDRAW
+    ADD SEL, 5
+    JMP REDRAW
+
+K_LETTER:
+    OR  AL, 20H
+    MOV DL, 1
+    CMP AL, 'c'
+    JE  PARK
+    MOV DL, 2
+    CMP AL, 'b'
+    JE  PARK
+    MOV DL, 3
+    CMP AL, 'u'
+    JE  PARK
+    CMP AL, 'r'
+    JE  REMOVE
+    CMP AL, 'x'
+    JE  RESET
+    JMP READ_KEY
+
+PARK:
+    MOV BL, SEL
+    MOV BH, 0
+    CMP SLOTS[BX], 0
+    JNE TAKEN
+    MOV SLOTS[BX], DL
+    MOV BL, DL
+    SHL BX, 1
+    MOV AX, PRICES[BX]
+    ADD EARNINGS, AX
+    MOV MSG, OFFSET M_PARK
+    JMP REDRAW
+TAKEN:
+    MOV MSG, OFFSET M_TAKEN
+    JMP REDRAW
+
+REMOVE:
+    MOV BL, SEL
+    MOV BH, 0
+    CMP SLOTS[BX], 0
+    JE  NOTHING
+    MOV SLOTS[BX], 0
+    MOV MSG, OFFSET M_REM
+    JMP REDRAW
+NOTHING:
+    MOV MSG, OFFSET M_NONE
+    JMP REDRAW
+
+RESET:
+    MOV BX, 0
+RESET_LOOP:
+    MOV SLOTS[BX], 0
+    INC BX
+    CMP BX, 10
+    JB  RESET_LOOP
+    MOV EARNINGS, 0
+    MOV MSG, OFFSET M_RESET
+    MOV FULL, 1
+    JMP REDRAW
+
+QUIT:
+    MOV AX, 0003H
+    INT 10H
+    MOV AH, 4CH
+    INT 21H
+MAIN ENDP
+
+LOCATE PROC
+    MOV AL, 80
+    MUL DH
+    ADD AL, DL
+    ADC AH, 0
+    SHL AX, 1
+    MOV DI, AX
+    RET
+LOCATE ENDP
+
+PRINTS PROC
+PS_NEXT:
+    LODSB
+    CMP AL, 0
+    JE  PS_DONE
+    MOV AH, BL
+    STOSW
+    JMP PS_NEXT
+PS_DONE:
+    RET
+PRINTS ENDP
+
+PRINTN PROC
+    MOV CX, 0
+    MOV SI, 10
+PN_SPLIT:
+    MOV DX, 0
+    DIV SI
+    PUSH DX
+    INC CX
+    CMP AX, 0
+    JNE PN_SPLIT
+PN_SHOW:
+    POP AX
+    ADD AL, '0'
+    MOV AH, BL
+    STOSW
+    LOOP PN_SHOW
+    RET
+PRINTN ENDP
+
+DRAW_SCREEN PROC
+    CMP FULL, 1
+    JNE NO_TITLE
+    MOV DX, 0013H
+    CALL LOCATE
+    MOV SI, OFFSET TITLE1
+    MOV BL, 0FH
+    CALL PRINTS
+NO_TITLE:
+    MOV BX, 0
+    MOV BP, 0
+COUNT:
+    CMP SLOTS[BX], 0
+    JE  COUNT_NEXT
+    INC BP
+COUNT_NEXT:
+    INC BX
+    CMP BX, 10
+    JB  COUNT
+
+    MOV DX, 010FH
+    CALL LOCATE
+    MOV BL, 0EH
+    MOV SI, OFFSET L_OCC
+    CALL PRINTS
+    MOV AX, BP
+    CALL PRINTN
+    MOV SI, OFFSET L_FREE
+    CALL PRINTS
+    MOV AX, 10
+    SUB AX, BP
+    CALL PRINTN
+    MOV SI, OFFSET L_EARN
+    CALL PRINTS
+    MOV AX, EARNINGS
+    CALL PRINTN
+    MOV SI, OFFSET L_PKR
+    CALL PRINTS
+
+    CMP FULL, 1
+    JE  ALL_SLOTS
+    MOV AL, PREV
+    MOV AH, 0
+    MOV BP, AX
+    CALL DRAW_SLOT
+    MOV AL, SEL
+    MOV AH, 0
+    MOV BP, AX
+    CALL DRAW_SLOT
+    JMP SLOTS_DONE
+ALL_SLOTS:
+    MOV BP, 0
+EACH_SLOT:
+    CALL DRAW_SLOT
+    INC BP
+    CMP BP, 10
+    JB  EACH_SLOT
+
+    MOV DX, 0E03H
+    CALL LOCATE
+    MOV SI, OFFSET HELP
+    MOV BL, 07H
+    CALL PRINTS
+SLOTS_DONE:
+    MOV AL, SEL
+    MOV PREV, AL
+    MOV FULL, 0
+
+    MOV DX, 1003H
+    CALL LOCATE
+    MOV CX, 40
+    MOV AX, 0720H
+    REP STOSW
+    CALL LOCATE
+    MOV SI, MSG
+    MOV BL, 0FH
+    CALL PRINTS
+    RET
+DRAW_SCREEN ENDP
+
+DRAW_SLOT PROC
+    MOV AX, BP
+    MOV BL, 5
+    DIV BL
+    MOV CH, AH
+    MOV BL, 5
+    MUL BL
+    ADD AL, 3
+    MOV ROW, AL
+    MOV AL, CH
+    MOV BL, 15
+    MUL BL
+    ADD AL, 3
+    MOV COL, AL
+
+    MOV BL, DS:SLOTS[BP]
+    MOV BH, 0
+    MOV AL, COLORS[BX]
+    MOV IATTR, AL
+    MOV BATTR, AL
+    MOV AX, BP
+    CMP AL, SEL
+    JNE NOT_SEL
+    OR  IATTR, 10H
+    MOV BATTR, 1FH
+NOT_SEL:
+    MOV AL, 22
+    MUL BL
+    MOV SI, AX
+    ADD SI, OFFSET ART
+
+    MOV DH, ROW
+    MOV DL, COL
+    CALL LOCATE
+    MOV AH, BATTR
+    MOV AL, 218
+    STOSW
+    MOV AL, 196
+    MOV CX, 11
+    REP STOSW
+    MOV AL, 191
+    STOSW
+
+    SUB DI, 18
+    MOV AL, '['
+    STOSW
+    PUSH SI
+    MOV AX, BP
+    INC AL
+    MOV BL, 10
+    DIV BL
+    MOV CX, AX
+    MOV AH, BATTR
+    MOV AL, CL
+    ADD AL, '0'
+    STOSW
+    MOV AL, CH
+    ADD AL, '0'
+    STOSW
+    MOV AL, ']'
+    STOSW
+    POP SI
+
+    CALL ART_LINE
+    CALL ART_LINE
+
+    INC DH
+    CALL LOCATE
+    MOV AH, BATTR
+    MOV AL, 192
+    STOSW
+    MOV AL, 196
+    MOV CX, 11
+    REP STOSW
+    MOV AL, 217
+    STOSW
+    MOV AX, 08B1H
+    STOSW
+
+    INC DH
+    INC DL
+    CALL LOCATE
+    MOV AX, 08DFH
+    MOV CX, 13
+    REP STOSW
+    RET
+DRAW_SLOT ENDP
+
+ART_LINE PROC
+    INC DH
+    CALL LOCATE
+    MOV AH, BATTR
+    MOV AL, 179
+    STOSW
+    MOV CX, 11
+    MOV AH, IATTR
+AL_NEXT:
+    LODSB
+    STOSW
+    LOOP AL_NEXT
+    MOV AH, BATTR
+    MOV AL, 179
+    STOSW
+    MOV AX, 08B1H
+    STOSW
+    RET
+ART_LINE ENDP
+
+END MAIN
